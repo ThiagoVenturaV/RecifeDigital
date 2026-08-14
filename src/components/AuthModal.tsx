@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { X, UserCheck, LogIn, AlertCircle } from 'lucide-react';
-import Cookies from 'js-cookie';
 import '../styles/AuthModal.css';
 
 interface AuthModalProps {
@@ -45,6 +44,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify(payload)
       });
 
@@ -62,16 +62,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       // Successful Registration or Login
       const loggedUser = data.user?.name || name || email.split('@')[0];
       const loggedEmail = data.user?.email || email;
-
-      // Save token and info in Cookies & LocalStorage
-      Cookies.set('user_name', loggedUser, { expires: 7 });
-      Cookies.set('user_email', loggedEmail, { expires: 7 });
-      if (data.token) {
-        Cookies.set('auth_token', data.token, { expires: 7 });
-        localStorage.setItem('auth_token', data.token);
-      }
-      localStorage.setItem('user_name', loggedUser);
-      localStorage.setItem('user_email', loggedEmail);
 
       setSuccessMessage(`✓ ${data.message || 'Sucesso!'}`);
       setTimeout(() => {

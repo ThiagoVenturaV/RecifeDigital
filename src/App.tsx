@@ -32,15 +32,23 @@ export const App: React.FC = () => {
   const [infoModalType, setInfoModalType] = useState<'privacy' | 'terms' | 'support' | 'about' | null>(null);
   
   // Session State
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
-    return !!Cookies.get('auth_token') || !!Cookies.get('user_name');
-  });
-  const [userName, setUserName] = useState<string>(() => {
-    return Cookies.get('user_name') || 'Thiago Ventura';
-  });
-  const [userEmail, setUserEmail] = useState<string>(() => {
-    return Cookies.get('user_email') || 'thiago@recifedigital.pe.gov.br';
-  });
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userName, setUserName] = useState('');
+  const [userEmail, setUserEmail] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/me', { credentials: 'same-origin' })
+      .then(async response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!active || !data?.success || !data.user) return;
+        setUserName(data.user.name);
+        setUserEmail(data.user.email);
+        setIsLoggedIn(true);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   const [accessibility, setAccessibility] = useState<AccessibilitySettings>(() => {
     const savedContrast = Cookies.get('acc_high_contrast') === 'true';
@@ -137,13 +145,11 @@ export const App: React.FC = () => {
 
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-    } catch (e) {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {
       // Ignore network errors on serverless fallback
     }
-    Cookies.remove('auth_token');
-    Cookies.remove('user_name');
-    Cookies.remove('user_email');
+    localStorage.removeItem('auth_token');
     setIsLoggedIn(false);
     setUserName('');
     setUserEmail('');
