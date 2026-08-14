@@ -150,15 +150,16 @@ vercel --prod
 | Variável | Descrição |
 |----------|-----------|
 | `DATABASE_URL` | URL de conexão do NeonDB (PostgreSQL) |
-| `JWT_SECRET` | Chave secreta para assinatura JWT (opcional, tem fallback) |
+| `JWT_SECRET` | Chave aleatória obrigatória com pelo menos 32 bytes |
+| `SEED_ADMIN_TOKEN` | Token aleatório obrigatório com pelo menos 32 bytes para executar a migração/seed |
 
 ### Seed do Banco de Dados
 
-Após o primeiro deploy, acesse:
+Após o primeiro deploy, execute uma requisição autenticada e não compartilhe o token:
 ```
-https://recifedigital.vercel.app/api/seed
+curl -X POST -H "Authorization: Bearer $SEED_ADMIN_TOKEN" https://recifedigital.vercel.app/api/seed
 ```
-Isso cria as tabelas e insere dados iniciais (cursos, usuário demo e certificado).
+Isso cria as tabelas e insere somente os cursos iniciais. A rotina não cria usuários, senhas ou certificados de demonstração.
 
 ---
 

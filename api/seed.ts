@@ -1,6 +1,6 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from './types';
 import { neon } from '@neondatabase/serverless';
-import bcrypt from 'bcryptjs';
+import { timingSafeEqual } from 'node:crypto';
 
 const INITIAL_COURSES = [
   {
@@ -89,7 +89,18 @@ function getDb() {
   return neon(url);
 }
 
+function hasValidSeedToken(req: VercelRequest): boolean {
+  const configured = process.env.SEED_ADMIN_TOKEN;
+  const supplied = req.headers.authorization?.startsWith('Bearer ')
+    ? req.headers.authorization.slice(7)
+    : '';
+  if (!configured || configured.length < 32 || supplied.length !== configured.length) return false;
+  return timingSafeEqual(Buffer.from(supplied), Buffer.from(configured));
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (!hasValidSeedToken(req)) return res.status(401).json({ error: 'Unauthorized' });
   const sql = getDb();
 
   if (!sql) {
@@ -153,19 +164,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       )
     `;
 
-    // 2. Seed Default User
-    const hashFn = (bcrypt as any).hash || (bcrypt as any).default?.hash;
-    let demoPassword = 'MTIzNDU2'; // base64 of 123456
-    if (typeof hashFn === 'function') {
-      demoPassword = await hashFn('123456', 10);
-    }
-    await sql`
-      INSERT INTO users (id, name, email, password_hash)
-      VALUES ('user-demo-1', 'Thiago Ventura', 'thiago@recifedigital.pe.gov.br', ${demoPassword})
-      ON CONFLICT (email) DO NOTHING
-    `;
-
-    // 3. Seed Courses
+    // 2. Seed Courses. Existing user data is never created, replaced, or deleted here.
     for (const course of INITIAL_COURSES) {
       await sql`
         INSERT INTO courses (id, title, category, level, description, workload_hours, thumbnail, course_data)
@@ -174,35 +173,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       `;
     }
 
-    // 4. Seed Demo Certificate
-    await sql`
-      INSERT INTO certificates (id, user_id, course_id, course_title, student_name, issue_date, workload_hours, grade, verification_code)
-      VALUES (
-        'cert-1',
-        'user-demo-1',
-        'c-frontend',
-        'Web Front-End para Iniciantes',
-        'Thiago Ventura',
-        '22 de julho de 2026',
-        60,
-        9.5,
-        'RDFE-2024-9842X'
-      )
-      ON CONFLICT (id) DO NOTHING
-    `;
-
     return res.status(200).json({
       success: true,
       message: 'NeonDB tables migrated and seeded successfully!',
-      seededCourses: INITIAL_COURSES.length,
-      demoUser: 'thiago@recifedigital.pe.gov.br'
+      seededCourses: INITIAL_COURSES.length
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('NeonDB Migration Error:', error);
     return res.status(500).json({
       success: false,
       message: 'Failed to run migration/seed on NeonDB',
-      error: error.message
+      error: 'Migration failed'
     });
   }
 }
